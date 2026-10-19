@@ -1,0 +1,189 @@
+<title>夜間指令センター開発記</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 指令センターの夜勤ログのような、静かな読み物。見出しは明朝、ラベルは等幅、強調は信号の琥珀色を一点だけ。 */
+:root {
+  --bg: #eef1f4;
+  --surface: #e3e8ed;
+  --fg: #1b2430;
+  --muted: #566272;
+  --rule: #c5ced8;
+  --accent: #1f4e8c;
+  --signal: #a8620a;
+  --serif: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --sans: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161c; --surface: #1a222b; --fg: #dfe6ed; --muted: #92a0b0;
+    --rule: #2c3846; --accent: #84b4e6; --signal: #e0a458; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #1a222b; --fg: #dfe6ed; --muted: #92a0b0;
+  --rule: #2c3846; --accent: #84b4e6; --signal: #e0a458; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--sans); font-size: 17px; line-height: 1.95;
+  padding-block: 56px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 40rem; margin: 0 auto; min-width: 0; }
+.meta { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+h1 { font-family: var(--serif); font-size: clamp(30px, 6vw, 42px); line-height: 1.4; margin: 14px 0 12px; text-wrap: balance; letter-spacing: .02em; }
+.lede { color: var(--muted); font-size: 18px; margin: 0 0 40px; line-height: 1.8; }
+h2 { font-family: var(--serif); font-size: 24px; line-height: 1.5; margin: 64px 0 8px; padding-top: 24px; border-top: 1px solid var(--rule); text-wrap: balance; }
+h3 { font-size: 17px; margin: 32px 0 0; font-weight: 700; }
+p { margin: 18px 0 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+strong { font-weight: 700; }
+.q { margin: 28px 0 0; padding: 4px 0 4px 20px; border-left: 3px solid var(--signal); font-family: var(--serif); font-size: 19px; line-height: 1.8; }
+.q p { margin: 10px 0; }
+.log { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 0; }
+.log li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.log li:last-child { border-bottom: 1px solid var(--rule); }
+.log time { font-family: var(--mono); font-size: 13px; color: var(--signal); padding-top: 3px; }
+.log div { min-width: 0; }
+.log b { display: block; font-weight: 700; }
+.log span { color: var(--muted); font-size: 15px; line-height: 1.8; display: block; margin-top: 2px; }
+.figure { margin: 28px 0 0; background: var(--surface); padding: 18px 18px 8px; overflow-x: auto; }
+.figure figcaption { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: .04em; padding-bottom: 12px; }
+.table-wrap { margin: 28px 0 0; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.6; min-width: 28rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .06em; color: var(--muted); }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+code, .ex { font-family: var(--mono); font-size: .88em; background: var(--surface); padding: 1px 6px; }
+.ex { font-family: var(--sans); font-size: .95em; }
+.note { margin-top: 28px; padding: 14px 18px; background: var(--surface); font-size: 15px; line-height: 1.8; color: var(--muted); }
+.note strong { color: var(--fg); }
+ul.plain { margin: 18px 0 0; padding-left: 1.3em; }
+ul.plain li { margin-top: 8px; }
+.src { font-size: 14px; line-height: 1.8; color: var(--muted); }
+.src li { margin-top: 6px; overflow-wrap: anywhere; }
+footer { margin-top: 72px; padding-top: 20px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--muted); line-height: 1.8; }
+@media (max-width: 480px) {
+  body { font-size: 16px; }
+  .log li { grid-template-columns: 1fr; }
+}
+</style>
+
+<main>
+  <div class="meta"><span>開発記</span><span>2026-10-19</span><span>夜間指令センター</span></div>
+  <h1>夜間指令センター開発記</h1>
+  <p class="lede">箱庭を止めて、通報文を LLM に作らせるまで。途中で「ゲームのアイデアは真似されても仕方ないのか」という話になった。</p>
+
+  <p>ばまんげーむずの動画で、friendslop と呼ばれるジャンルの話を知った。友だちと遊ぶ協力ゲームで、体験配信で面白さが見えると、似たゲームがすぐ出てくる、という内容だった。ちょうど自分も、ヒット作から借りながらゲームを作り直している最中だった。その経緯を書き、後半で、この問題について考えたことを書く。</p>
+
+  <h2>問いは二つある</h2>
+  <div class="q">
+    <p>一、キャッチーなアイデアが体験配信から一瞬で真似されるのは、倫理的にどうなのか。</p>
+    <p>二、オフラインのインディーゲームは、実況を見れば再現できる。作者のファンでもない限り、買う意味はなくなるのではないか。</p>
+  </div>
+  <p>先に自分の結論を書く。一は「違法とは限らないが、無条件には許されない」。二は「再現できるのは見えた部分だけで、意味がなくなるわけではないが、買う理由は変わる」。理由は後半で書く。</p>
+
+  <h2>作ったものの経緯</h2>
+  <ol class="log">
+    <li><time>10/15</time><div><b>箱庭(hakoniwa)</b><span>LLM(Sarashina3)で村人10人を動かす。住人が自分で行き先を決め、噂が伝言ゲームのように変形して広がる。夜22時に村の新聞が出る。Node.js 24、外部依存なし、mock モードとテスト付き。</span></div></li>
+    <li><time>10/17</time><div><b>止める判断</b><span>眺めるだけで、プレイヤーの判断も即時の結果もない。ハマらないと感じて、ゼロベースで考え直した。</span></div></li>
+    <li><time>10/17</time><div><b>新案を決める</b><span>ヒット作・受賞作から借りる方針にして、「夜間指令センター × ローグライク」を選んだ。同じ日に、単一 HTML の試作を v3 まで進めた。</span></div></li>
+    <li><time>10/19</time><div><b>通報文を LLM で生成</b><span>固定テンプレートだった通報文を、LLM で増やす仕組みを2段階で作った。</span></div></li>
+  </ol>
+
+  <h3>ゲームの中身</h3>
+  <p>夜の指令センターで通報メモを読み、救急・消防・警察を出す。いたずらは切る。1晩が1ランで、ノルマがあり、朝に支給品を1つ選ぶ。全7晩。見た目の参考は、キャラの表情と演出が気持ちいい「デイブ・ザ・ダイバー」と、暗い小部屋・CRT・赤電話の「CloverPit」。ノルマと得点倍率の考え方は Balatro から借りている。</p>
+  <p>設計で一番こだわったのは、ローグライクの気持ちよさの形だ。序盤はだるく、育てると、ある閾値でスキルが爆発する。負荷を下げれば良いゲームになるとは限らない。もう一つは、失敗がプレイヤーの判断ミスから来ること。情報が足りず判断できない理不尽な通報は入れない。</p>
+
+  <h2>LLM をどこに使うか</h2>
+  <p>小型モデルの出力は安定しない。そこで、<strong>LLM は通報文の中身だけを作り、勝敗はルールで決める</strong>ことにした。</p>
+
+  <h3>1段目：事前生成して焼き込む</h3>
+  <p>試作は単一 HTML で、Artifact として公開している。ブラウザから API を呼ぶとキーが見えてしまう。そのため、手元で生成して結果を HTML に埋め込む形にした。実行時には LLM を呼ばない。</p>
+  <p>通報は9つのセル(火災の重症、救急の重症・軽症、事故のけが人の重症・軽症、物損、不審者の重症・軽症、いたずら)に分かれる。各セルについて、手書きの通報を見本にして生成し、機械で検証して落とした。検証は次のとおり。</p>
+  <ul class="plain">
+    <li>長さ、重複、近い言い回し、使えない文字</li>
+    <li>重症に軽症の語、軽症に重症の語が混ざっていないか</li>
+    <li>他の型の語が混ざっていないか</li>
+    <li>診療科が決まるか(救急の文は、キーワードで内科か外科に振り分けられるため)</li>
+    <li>不適切表現の判定(guard モデル)</li>
+  </ul>
+  <p>診療科の件は、読んで初めて知った仕様だった。重症度は文では決まらず、型と乱数で決まる。一方で診療科は文のキーワードで決まる。けがの通報に「血」や「腫れ」の語がないと内科扱いになり、プレイヤーが正解を選べなくなる。理不尽な通報は入れない方針から、この整合の検証を足した。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>実行</th><th>モデル</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><td>救急・軽症で試験</td><td>nano</td><td>採用24、棄却68(棄却率74%)。近い言い回しの重複が42</td></tr>
+        <tr><td>全9セル</td><td>mini</td><td>採用198件</td></tr>
+        <tr><td>目視で選別</td><td>Claude</td><td>198件のうち150件を残した。重症度が曖昧な文、事故でなく単なる転倒の文、「歌い出した」ばかりのいたずら文などを落とした</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>落とした例は、軽症のはずなのに<span class="ex">頭が激しく痛くて座ってるけど、話はできます</span>と書かれた文。検証を通っても、プレイヤーが判断に迷う文は残る。語の有無を見る機械の検証には限界があり、最後は人の目が要った。</p>
+
+  <h3>2段目：手元で動かして、実行時にも生成する</h3>
+  <p>「手元で LLM を使って動かせないか」と考え、ローカルサーバー版を作った。Artifact では動かない。</p>
+  <figure class="figure">
+    <figcaption>通報文が画面に出るまでの流れ</figcaption>
+    <pre class="mermaid">
+flowchart LR
+  A[朝の画面で先読み] --> B[ローカルサーバー]
+  B --> C[Sarashina nano が生成]
+  C --> D{検証を通ったか}
+  D -- 通った --> E[バッファに貯める]
+  D -- 落ちた --> C
+  E --> F[夜の開始時に差し替え]
+  G[焼き込み済みテンプレ] --> F
+    </pre>
+  </figure>
+  <p>サーバーは通報文をバックグラウンドで作り、検証を通ったものだけ貯める。ゲーム側は朝の画面で先読みしておき、夜の開始時に貯まった分だけ差し替える。貯まっていなければテンプレートのままで、待たない。キーが空のとき、サーバーなしで開いたとき、公開済みの Artifact で開いたときは、LLM を呼ばずにテンプレートだけで動く。</p>
+  <p>実キーで試すと、nano の棄却率は約63%だった。ここまでで分かっていない点もある。1晩の通報は十数件で、診療科が一致する条件もあるため、ライブ生成の文が使われるのは数件程度と見込まれる(単体確認では10件中1件だった)。ブラウザで実際に遊んだ確認は、まだしていない。</p>
+
+  <div class="note"><strong>作り方の記録。</strong>設計は Claude Opus、実装は Claude Sonnet のサブエージェントに任せた。今回の生成スクリプト、サーバー、ゲーム側の先読みは、いずれもサブエージェントが書いた。</div>
+
+  <h2>問い一：真似されるのは倫理的にどうなのか</h2>
+  <p>まず、法律の話から。著作権は、アイデアそのものを保護しない。保護されるのは表現(絵、音、文章、コード)で、「通報を捌くローグライク」のようなルールや仕組みの発想は、基本的に誰でも使える。だから真似が違法になる場面は限られる。</p>
+  <p>ただ、違法でなければ許されるとは限らない。報道されている例を見ると、問題の大きさはケースで違う。</p>
+  <ul class="plain">
+    <li><a href="https://kotaku.com/more-people-are-playing-meccha-chameleon-knock-offs-than-the-original-hit-steam-game-as-the-roblox-clone-machine-goes-into-overdrive-2000715371">Meccha Chameleon</a>は、ほぼ同じ作りの類似作が Roblox と Fortnite に出た。Kotaku によると、類似作のほうが遊ばれている。無料か安価で、元のゲームの存在を知らない子どももいる。</li>
+    <li>Scale the Depths は、発売前にファンが非公式版を作って公開していた。開発側は盗用を問わないことにし、類似版の評価は低かった(<a href="https://digitalwriting.cornellcollege.edu/framedrop/?p=187">Cornell College の記事</a>などで言及されている)。</li>
+  </ul>
+  <p>同じ「真似」でも、前者は作者の収入と認知を奪い、後者は作者が許している。判断の軸は、少なくとも四つあると考える。</p>
+  <ul class="plain">
+    <li><strong>何を借りたか。</strong>ジャンルや仕組みか、見た目や固有の演出か。</li>
+    <li><strong>変換したか。</strong>自分の判断で、別のゲームとして成立させているか。</li>
+    <li><strong>出典を言うか。</strong>借りたことを隠していないか。</li>
+    <li><strong>作者の損失になるか。</strong>元の作者の売上や認知を奪う形になっていないか。</li>
+  </ul>
+  <p>自分の作業を、この基準に当てはめる。夜間指令センターは、Balatro のノルマと倍率、デイブの演出、CloverPit の部屋の雰囲気を借りている。借りた先をここに書いているのは、出典を言うためだ。借りたのは仕組みと雰囲気で、題材(通報の判断)は別物にした。この程度なら許されると考えているが、「借りる」ことを自分でやっている以上、他人の真似を一方的に責める立場にはない。</p>
+  <p>体験配信の場合は、もう一つ事情がある。配信は、作者が見せたものを見せたとおりに流す行為で、作者側が宣伝として歓迎している場合も多い。見せた中身から模倣が生まれることを、作者が想定していなかったとは言い切れない。それでも、小さな作者が数か月かけて見つけた「面白さの核」を、数日で作った類似作が先に大きく届ける状況は、不公平に感じる。制度で解決するより、<strong>出典を書く、時間を置く、同じ見た目にしない</strong>といった規範を、作る側が持つのが現実的だと思う。</p>
+
+  <h2>問い二：オフラインのインディーに意味はあるか</h2>
+  <p>実況を見て再現できるのは、画面に見えた部分だ。ゲームの形、ループ、見た目の方向。ここは本当に再現される。</p>
+  <p>見えないのは、調整だ。今回の試作でも、時間を使ったのは調整だった。通報の重症度と診療科の整合、ノルマが指数的に伸びるカーブ、bot を回したバランス確認。「序盤はだるく、閾値で爆発する」ように感じさせる数値は、実況の映像からは読み取れない。再現ゲーは形が同じでも、手触りが違うことが多い。</p>
+  <p>一方で、実況が一番大きく渡してしまう情報もある。<strong>「この仕組みは面白い」という存在証明</strong>だ。何を作れば当たるか分からないという最も高いコストを、実況が肩代わりしてしまう。後から作る側は、この確証を持ったうえで作れる。ここは、あなたの指摘のとおりだと思う。</p>
+  <p>だから、買う理由は変わると考える。「このゲームを遊ぶため」だけでなく、「この作者を応援したい」「この作者の次も遊びたい」が、より大きな理由になる。実況で消費されやすい物語系や、一発のギミックで勝負するゲームには特に厳しい。逆に、調整の積み重ねで手触りを作るジャンルや、作者の名前で選ばれるゲームは、意味が残る。流行のゲームが短命になりやすいという指摘も、そこにつながる(<a href="https://www.gfinityesports.com/article/friendslop-games-why-these-multiplayer-hits-go-viral-and-fade-fast">Gfinity の記事</a>)。</p>
+  <p>つまり「作者が好きでないと意味がない」は、極端だが、方向としては正しい。ただし、作者のファンがつくこと自体が、一つの資産になる。それを作るのに近道はなく、作り続けて出典を書き、何を作ったか説明できる作者であり続けるしかない。</p>
+
+  <div class="note"><strong>この文章の確認範囲。</strong>friendslop が体験配信から一瞬で真似される、という話は、ばまんげーむずの動画で知ったもので、私は元の動画も、特定の「デモ直後のクローン」の事例も確認できていない。検索で確認できたのは、friendslop という言葉の由来、Meccha Chameleon の類似作、Scale the Depths の非公式版までで、数字は各記事の報告に基づく。</div>
+
+  <h2>これから</h2>
+  <p>次は、ローカルで実際に1晩遊び、ライブ生成の文が使われる割合と質を確かめる。その結果によって、先読み量を増やすか、検証をさらに厳しくするかを決める。借りたものの出典は、公開版にも書いておく。</p>
+
+  <h2>参考にした記事</h2>
+  <ul class="plain src">
+    <li><a href="https://amp.knowyourmeme.com/memes/friendslop">Friendslop(Know Your Meme)</a></li>
+    <li><a href="https://www.gfinityesports.com/article/friendslop-games-why-these-multiplayer-hits-go-viral-and-fade-fast">What's The Appeal of 'Friendslop' Games?(Gfinity)</a></li>
+    <li><a href="https://digitalwriting.cornellcollege.edu/framedrop/?p=187">The Rise of the 'Friendslop' Genre on Steam(Cornell College)</a></li>
+    <li><a href="https://kotaku.com/more-people-are-playing-meccha-chameleon-knock-offs-than-the-original-hit-steam-game-as-the-roblox-clone-machine-goes-into-overdrive-2000715371">More people are playing Meccha Chameleon knock offs than the original(Kotaku)</a></li>
+  </ul>
+
+  <footer>夜間指令センターの試作は開発中で、公開版とローカル版で通報文の出し方が違う。</footer>
+</main>

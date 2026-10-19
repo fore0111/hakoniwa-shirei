@@ -1,0 +1,54 @@
+<title>夜間指令センター</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<style>
+/* 一画面のゲーム。低解像度キャンバスを整数倍で拡大し、下に短い操作説明 */
+:root {
+  color-scheme: dark;
+  --bg: #0a0c12;
+  --fg: #d9d2bd;
+  --dim: #858b99;
+  --accent: #e0a040;
+  --line: #2a3142;
+  --font: 'DotGothic16', 'MS Gothic', 'Osaka-Mono', ui-monospace, monospace;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  box-sizing: border-box;
+  padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #000;
+  touch-action: manipulation;
+  outline: none;
+  max-width: 100%;
+}
+canvas:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.help { width: 100%; max-width: 640px; font-size: 14px; line-height: 1.8; color: var(--dim); display: grid; gap: 6px; }
+.help b { color: var(--fg); font-weight: normal; }
+kbd { font-family: var(--font); color: var(--accent); border: 1px solid var(--line); padding: 0 4px; }
+</style>
+
+<div class="wrap">
+  <canvas id="game" width="640" height="360" tabindex="0" aria-label="夜間指令センターのゲーム画面"></canvas>
+  <div class="help">
+    <div><b>遊び方</b> 通報メモを読み、出す車両を選ぶ。急病とけが人は<b>救急</b>、火事は<b>消防</b>、けが人のいない事故と不審者は<b>警察</b>。いたずら電話は<b>いたずら</b>で切る。06:00 にノルマを越えていれば次の夜へ。全7晩。</div>
+    <div><b>担当拡大</b> 朝のメールで地区を1つ選ぶと、地図が広がり通報も増える。担当外の地区の住所はいたずら。</div>
+    <div><b>搬送先の病院</b> 救急が現着すると「搬送」が届く。必要な診療科と空床のある病院を選ぶ。満床や科違いは受け入れ不可で、コンボが切れる。</div>
+    <div><b>コンボと倍率</b> 正しく対応するたびコンボが伸び、得点の倍率が上がる。ミスで0に戻る。朝の支給品はタグ3つで<b>進化</b>する。</div>
+    <div><b>キー</b> <kbd>1</kbd>救急 <kbd>2</kbd>消防 <kbd>3</kbd>警察 <kbd>4</kbd>いたずら <kbd>5</kbd>ヘリ(進化後)。搬送中は <kbd>1</kbd>〜<kbd>4</kbd> が病院 / <kbd>↑</kbd><kbd>↓</kbd>選択 <kbd>Space</kbd>停止 <kbd>M</kbd>音</div>
+  </div>
+</div>
+
+<script>

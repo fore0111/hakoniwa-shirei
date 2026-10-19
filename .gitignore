@@ -1,0 +1,6 @@
+.env
+data/*
+!data/gen/
+data/gen/mock/
+node_modules/
+shirei/chk_new.js

@@ -1,0 +1,23 @@
+const fs=require('fs');
+exports.load=async function(reduce,file){
+  const html=fs.readFileSync(file||'shirei.html','utf8');
+  let src=html.slice(html.indexOf('<script>')+8, html.lastIndexOf('</script>'));
+  src=src.replace(/\}\)\(\);\s*$/, 'return { LIVE, liveApply, livePrefetch, deptOf, get S(){return S}, update, draw, press, pressNum, advance, hits:()=>hits, setHover:(h)=>{hover=h;}, dispatch, cutCall, heli, chooseHospital, chooseDistrict, choosePerk, hospOptions, accepts, freeBeds, active, sel, JC, toBriefing, startNight, planNight, evo, tagCount, rlen, route, TUNE, DIST, PERKS, TAGS, rules, topTag, perk, actionable, isTask, globalMult, moveSel, setS:(f)=>f(S), buildWorld, loop, FX, toMail1 };\n})();');
+  let now=1000;
+  const mkctx=()=>{const st={};return new Proxy(st,{get(t,k){if(k==='measureText')return s=>({width:String(s).length*10});if(k==='createRadialGradient'||k==='createLinearGradient')return()=>({addColorStop(){}});if(k==='createPattern')return()=>({});if(k in t)return t[k];return()=>{};},set(t,k,v){t[k]=v;return true;}});};
+  const mkcv=()=>({width:0,height:0,style:{},getContext:mkctx,addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,top:0,width:640,height:360}),parentElement:{clientWidth:1000}});
+  const cv=mkcv(); const handlers={}; const cvh={};
+  cv.addEventListener=(n,f)=>{cvh[n]=f;};
+  let rafCb=null; const errs=[];
+  console.error=(...a)=>{errs.push(a.join(' '));};
+  const doc={getElementById:()=>cv,createElement:()=>mkcv(),fonts:undefined};
+  const win={location:global.__loc,addEventListener:(n,f)=>{handlers[n]=f;},innerHeight:800,matchMedia:()=>({matches:!!reduce}),AudioContext:undefined};
+  const perf={now:()=>now};
+  const f=new Function('document','window','performance','requestAnimationFrame','setTimeout','Promise','console','return '+src.trim());
+  const api=f(doc,win,perf,cb=>{rafCb=cb;},setTimeout,Promise,console);
+  await new Promise(r=>setTimeout(r,50));
+  if(!rafCb) throw new Error('loop not started');
+  const key=k=>handlers.keydown({key:k,preventDefault(){}});
+  const frame=(ms=100)=>{now+=ms;const cb=rafCb; if(!cb) throw new Error('raf stopped'); rafCb=null; cb(now); if(!rafCb) throw new Error('raf not re-requested');};
+  return {api,key,frame,errs,cvh,handlers,getNow:()=>now,addNow:ms=>{now+=ms;}};
+};

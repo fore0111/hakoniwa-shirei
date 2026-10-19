@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>箱庭 HAKONIWA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🏡</span>
+      <h1>箱庭 <small>HAKONIWA</small></h1>
+    </div>
+
+    <div id="clock" title="村の時刻">
+      <span id="clock-icon" aria-hidden="true">☀️</span>
+      <span id="clock-text">1日目 06:00</span>
+    </div>
+
+    <div class="controls" role="group" aria-label="シミュレーション操作">
+      <button id="btn-start" class="btn primary" type="button">▶ 開始</button>
+      <button id="btn-pause" class="btn" type="button">⏸ 一時停止</button>
+      <button id="btn-step" class="btn" type="button">⏭ 1ステップ</button>
+      <button id="btn-reset" class="btn danger" type="button">↺ リセット</button>
+    </div>
+
+    <div class="speed">
+      <label for="interval-slider">速度</label>
+      <span class="speed-end" aria-hidden="true">速</span>
+      <input type="range" id="interval-slider" min="500" max="15000" step="500" value="5000">
+      <span class="speed-end" aria-hidden="true">遅</span>
+      <output id="interval-label" for="interval-slider">5.0秒 / 1時間</output>
+    </div>
+
+    <div class="status-group">
+      <span id="provider-badge" class="badge" title="LLM プロバイダ">-</span>
+      <span id="llm-stats" class="stats" title="LLM 呼び出し数 / エラー数 / 待ち行列">LLM 0回</span>
+      <span id="conn-status" class="conn" data-state="connecting">接続中…</span>
+    </div>
+  </header>
+
+  <main id="layout">
+    <section id="left">
+      <div id="map-wrap">
+        <canvas id="map" aria-label="村の地図"></canvas>
+        <div id="demo-banner" hidden>デモモード(サーバ未接続・ブラウザ内の模擬データ)</div>
+        <div id="map-hint">住人をクリックすると詳細を表示します</div>
+      </div>
+
+    </section>
+
+    <aside id="side">
+      <nav id="tabs" role="tablist" aria-label="情報パネル">
+        <button id="tab-btn-log" class="tab active" role="tab" type="button" data-tab="log" aria-selected="true">📜 ログ</button>
+        <button id="tab-btn-news" class="tab" role="tab" type="button" data-tab="news" aria-selected="false">📰 新聞</button>
+        <button id="tab-btn-villagers" class="tab" role="tab" type="button" data-tab="villagers" aria-selected="false">🧑‍🌾 住人</button>
+        <button id="tab-btn-rumors" class="tab" role="tab" type="button" data-tab="rumors" aria-selected="false">🗣 噂</button>
+        <button id="tab-btn-god" class="tab" role="tab" type="button" data-tab="god" aria-selected="false">✨ 神の手</button>
+      </nav>
+
+      <section id="tab-log" class="tabpanel" role="tabpanel">
+        <div id="log-filters" class="filters" role="group" aria-label="ログの絞り込み">
+          <label class="chip"><input type="checkbox" data-filter="conversation" checked><span>💬 会話</span></label>
+          <label class="chip"><input type="checkbox" data-filter="rumor_spread" checked><span>🗣 噂</span></label>
+          <label class="chip"><input type="checkbox" data-filter="world" checked><span>🌍 世界</span></label>
+          <label class="chip"><input type="checkbox" data-filter="newspaper" checked><span>📰 新聞</span></label>
+          <label class="chip"><input type="checkbox" data-filter="move"><span>🚶 移動</span></label>
+          <label class="chip"><input type="checkbox" data-filter="system" checked><span>⚙ システム</span></label>
+        </div>
+        <ol id="log-list" class="log-list"></ol>
+        <p id="log-empty" class="empty" hidden>表示できるログはまだありません。</p>
+      </section>
+
+      <section id="tab-news" class="tabpanel" role="tabpanel" hidden>
+        <div id="news-list"></div>
+      </section>
+
+      <section id="tab-villagers" class="tabpanel" role="tabpanel" hidden>
+        <ul id="villager-list" class="villager-list"></ul>
+        <div id="villager-detail" class="villager-detail"></div>
+      </section>
+
+      <section id="tab-rumors" class="tabpanel" role="tabpanel" hidden>
+        <div id="rumor-list"></div>
+      </section>
+      <section id="tab-god" class="tabpanel" role="tabpanel" hidden>
+        <p id="privacy-note" class="note" role="note">
+          ⚠ 入力内容はモデル改善に使われる可能性があるため、個人情報や実在の人物名を入れないでください。
+        </p>
+        <div class="god-grid">
+          <form id="whisper-form" autocomplete="off">
+            <h3>噂をささやく</h3>
+            <label class="field">
+              <span>だれに</span>
+              <select id="whisper-target"></select>
+            </label>
+            <label class="field">
+              <span>内容 <small id="whisper-count">0 / 100</small></span>
+              <textarea id="whisper-text" rows="2" maxlength="100" placeholder="例: 神社の裏で光る石を見た人がいるらしい"></textarea>
+            </label>
+            <button id="whisper-send" class="btn primary" type="submit">旅人として噂を流す</button>
+            <p id="whisper-result" class="result" role="status" aria-live="polite"></p>
+          </form>
+
+          <div id="world-box">
+            <h3>世界の出来事</h3>
+            <div class="we-buttons">
+              <button id="we-storm" class="btn" type="button" data-kind="storm">🌩 嵐</button>
+              <button id="we-festival" class="btn" type="button" data-kind="festival">🎏 祭り</button>
+              <button id="we-traveler" class="btn" type="button" data-kind="traveler">🧳 旅人</button>
+            </div>
+            <label class="field">
+              <span>自由記述 <small id="we-count">0 / 100</small></span>
+              <input id="we-custom-text" type="text" maxlength="100" placeholder="例: 空に大きな虹がかかった">
+            </label>
+            <button id="we-custom-send" class="btn" type="button">自由記述の出来事を起こす</button>
+            <p id="we-result" class="result" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

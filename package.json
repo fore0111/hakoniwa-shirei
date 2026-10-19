@@ -1,0 +1,13 @@
+{
+  "name": "hakoniwa",
+  "version": "0.1.0",
+  "description": "HAKONIWA - LLM(Sarashina3)で動く住人たちが暮らし、噂を広める村の箱庭シミュレーション",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "test": "node --test \"test/*.test.js\""
+  }
+}
